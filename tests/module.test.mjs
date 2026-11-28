@@ -564,6 +564,34 @@ test('party panel ignores an older async render that finishes last',async()=>{
   } finally { globalThis.document=oldDocument;foundry.applications.handlebars=oldHandlebars;game.user=oldUser; }
 });
 
+test('party panel restores sort-direction button focus',async()=>{
+  const integration=await import('../scripts/apps/consumables-tracker-app.mjs?case=party-sort-focus');
+  const oldDocument=globalThis.document,oldHandlebars=foundry.applications.handlebars,oldUser=game.user;
+  foundry.applications.handlebars={loadTemplates:async()=>{},renderTemplate:async()=>'<div>fresh</div>'};globalThis.document={createElement:tag=>fakeElement(tag)};
+  try {
+    game.user=gm;game.combats.active=null;const {sheet,root,container}=fakePartySheet();await integration.renderPartySheetConsumables(sheet,[root]);
+    const panel=container.children.at(-1),oldSort=fakeElement('button'),newSort=fakeElement('button');oldSort.dataset.partyAction='toggleSortDir';newSort.dataset.partyAction='toggleSortDir';
+    const ownerDocument={activeElement:oldSort};panel.ownerDocument=ownerDocument;oldSort.ownerDocument=ownerDocument;newSort.ownerDocument=ownerDocument;panel.append(oldSort);
+    panel.querySelectorAll=selector=>selector==='[data-party-action]'?[newSort]:[];
+    await integration.renderPartySheetConsumables(sheet,[root]);assert.equal(ownerDocument.activeElement,newSort);
+  } finally { globalThis.document=oldDocument;foundry.applications.handlebars=oldHandlebars;game.user=oldUser; }
+});
+
+test('party panel captures focus immediately before replacing content',async()=>{
+  const integration=await import('../scripts/apps/consumables-tracker-app.mjs?case=party-focus-timing');
+  const oldDocument=globalThis.document,oldHandlebars=foundry.applications.handlebars,oldUser=game.user;
+  let release,markStarted;const gate=new Promise(resolve=>{release=resolve});const started=new Promise(resolve=>{markStarted=resolve});let calls=0;
+  foundry.applications.handlebars={loadTemplates:async()=>{},renderTemplate:async()=>{calls++;if(calls===1)return '<div>initial</div>';markStarted();await gate;return '<div>fresh</div>';}};globalThis.document={createElement:tag=>fakeElement(tag)};
+  try {
+    game.user=gm;game.combats.active=null;const {sheet,root,container}=fakePartySheet();await integration.renderPartySheetConsumables(sheet,[root]);
+    const panel=container.children.at(-1),oldButton=fakeElement('button'),latestButton=fakeElement('button');oldButton.dataset.action='openItem';oldButton.dataset.uuid='old';latestButton.dataset.action='openItem';latestButton.dataset.uuid='latest';
+    const ownerDocument={activeElement:oldButton};panel.ownerDocument=ownerDocument;oldButton.ownerDocument=ownerDocument;latestButton.ownerDocument=ownerDocument;panel.append(oldButton);panel.append(latestButton);
+    panel.querySelectorAll=selector=>selector==='[data-action][data-uuid]'?[oldButton,latestButton]:[];
+    const pending=integration.renderPartySheetConsumables(sheet,[root]);await started;ownerDocument.activeElement=latestButton;release();await pending;
+    assert.equal(ownerDocument.activeElement,latestButton);
+  } finally { globalThis.document=oldDocument;foundry.applications.handlebars=oldHandlebars;game.user=oldUser; }
+});
+
 test('party panel restores focus and scroll after refresh',async()=>{
   const integration=await import('../scripts/apps/consumables-tracker-app.mjs?case=party-focus');
   const oldDocument=globalThis.document, oldHandlebars=foundry.applications.handlebars, oldUser=game.user;

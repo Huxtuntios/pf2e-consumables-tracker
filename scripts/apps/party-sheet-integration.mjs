@@ -133,24 +133,28 @@ function detach(record) {
 
 async function renderPanel(record) {
   const revision = ++record.revision;
-  const active = record.panel.ownerDocument?.activeElement;
-  const focusedAction = record.panel.contains(active) ? active?.dataset?.action : null;
-  const focusedUuid = record.panel.contains(active) ? active?.dataset?.uuid : null;
-  const focusedFilter = record.panel.contains(active) ? active?.dataset?.partyFilter : null;
-  const selectionStart = focusedFilter === "search" ? active?.selectionStart : null;
-  const selectionEnd = focusedFilter === "search" ? active?.selectionEnd : null;
-  const scrollTop = record.panel.scrollTop;
   const context = await preparePartySheetContext(record.sheet, record.filters);
   const html = await foundry.applications.handlebars.renderTemplate(
     `modules/${MODULE_ID}/templates/party-consumables.hbs`,
     context
   );
   if (revision !== record.revision) return;
+  const active = record.panel.ownerDocument?.activeElement;
+  const focusedAction = record.panel.contains(active) ? active?.dataset?.action : null;
+  const focusedUuid = record.panel.contains(active) ? active?.dataset?.uuid : null;
+  const focusedFilter = record.panel.contains(active) ? active?.dataset?.partyFilter : null;
+  const focusedPartyAction = record.panel.contains(active) ? active?.dataset?.partyAction : null;
+  const selectionStart = focusedFilter === "search" ? active?.selectionStart : null;
+  const selectionEnd = focusedFilter === "search" ? active?.selectionEnd : null;
+  const scrollTop = record.panel.scrollTop;
   record.documents = documentsFor(record.sheet);
   record.recipientId = context.recipientId;
   record.panel.innerHTML = html;
   record.panel.scrollTop = scrollTop;
-  if (focusedFilter) {
+  if (focusedPartyAction) {
+    [...record.panel.querySelectorAll("[data-party-action]")]
+      .find(element => element.dataset.partyAction === focusedPartyAction)?.focus();
+  } else if (focusedFilter) {
     const target = record.panel.querySelector(`[data-party-filter="${focusedFilter}"]`);
     target?.focus();
     if (typeof selectionStart === "number" && typeof target?.setSelectionRange === "function") {

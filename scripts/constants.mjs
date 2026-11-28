@@ -50,6 +50,12 @@ export const SORT_BY_OPTIONS = ["name", "level", "character"];
 /** Options for the "View" dropdown. */
 export const VIEW_MODE_OPTIONS = ["party", "player", "character"];
 
+/** Options for the standalone tracker display mode. */
+export const DISPLAY_MODE_OPTIONS = ["list", "compact", "icons"];
+
+/** Grouping options for the embedded Party sheet panel. */
+export const PARTY_GROUP_BY_OPTIONS = ["none", "category", "character"];
+
 /** Row markers: player characters, allied NPCs and enemy NPCs, in display order. */
 export const SIDES = ["pc", "ally", "neutral", "enemy"];
 

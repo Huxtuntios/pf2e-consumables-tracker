@@ -2,6 +2,9 @@
   "pf2e-consumables-tracker": {
     "AppTitle": "PF2e Consumables Tracker",
     "SidebarButton": "Consumables",
+    "PartyTab": "Consumables",
+    "PartyEmpty": "No party consumables are available.",
+    "OpenFullTracker": "Open full tracker",
     "Refresh": "Refresh",
     "NoTraits": "No Traits",
     "SearchPlaceholder": "Search by name...",
@@ -16,12 +19,33 @@
       "Character": "Character",
       "GroupBy": "Group By",
       "SortBy": "Sort By",
-      "Search": "Search"
+      "Search": "Search",
+      "DisplayMode": "Display"
     },
     "ViewMode": {
       "party": "Whole Party",
       "player": "Specific Player",
       "character": "Specific Character"
+    },
+    "DisplayMode": {
+      "list": "List",
+      "compact": "Compact list",
+      "icons": "Icon grid"
+    },
+    "Grid": {
+      "Owner": "Owner: {name}",
+      "Quantity": "Quantity: {count}",
+      "Charges": "Charges: {value}/{max}",
+      "Level": "Level: {level}",
+      "Rarity": "Rarity: {rarity}",
+      "Container": "Container: {name}",
+      "Unidentified": "Unidentified",
+      "Empty": "Empty or depleted",
+      "OpenItem": "Open {item}",
+      "UseItem": "Use {item}",
+      "RequestItem": "Request {item}",
+      "RevealItem": "Show {item} to players",
+      "HideItem": "Hide {item} from players"
     },
     "GroupBy": {
       "none": "No Grouping",

@@ -1,4 +1,4 @@
-import { MODULE_ID, GROUP_BY_OPTIONS, SORT_BY_OPTIONS, VIEW_MODE_OPTIONS, SIDES } from "../constants.mjs";
+import { MODULE_ID, GROUP_BY_OPTIONS, SORT_BY_OPTIONS, VIEW_MODE_OPTIONS, DISPLAY_MODE_OPTIONS, SIDES } from "../constants.mjs";
 import {
   getTrackedActors,
   getActorConsumables,
@@ -7,12 +7,13 @@ import {
   getCategoryLabel,
   getTraitLabel,
   getSideLabel,
+  getGridItemPresentation,
   sideFields
 } from "../data/consumables-data.mjs";
-import { getCombatNPCs, querySharedCombatAllies, isRevealed } from "../combat-consumables.mjs";
-import { createRequest } from "../requests.mjs";
-import { useConsumable, getUseRoute } from "../use-consumable.mjs";
+import { getCombatNPCs, querySharedCombatAllies } from "../combat-consumables.mjs";
+import { getUseRoute } from "../use-consumable.mjs";
 import { BlacklistConfigApp } from "./blacklist-config-app.mjs";
+import { resolveItemDocument, openItem, requestItem, useItem, toggleReveal } from "./consumables-actions.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -62,6 +63,9 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
   constructor(options = {}) {
     super(options);
     const persisted = ConsumablesTrackerApp.#localFilters ?? game.settings.get(MODULE_ID, "lastFilters") ?? {};
+    const displayMode = DISPLAY_MODE_OPTIONS.includes(persisted.displayMode)
+      ? persisted.displayMode
+      : persisted.compact === true ? "compact" : "list";
     this.allyCache = null;
     this.allyRevision = 0;
     this.allyRefreshTimer = null;
@@ -79,7 +83,8 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
       recipientId: persisted.recipientId ?? game.user.character?.id ?? null,
       showEnemies: persisted.showEnemies === true,
       showAllies: persisted.showAllies === true,
-      compact: persisted.compact === true,
+      displayMode,
+      compact: displayMode === "compact",
       category: persisted.category ?? "",
       side: persisted.side ?? "",
       character: persisted.character ?? ""
@@ -88,6 +93,7 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
 
   /** Serialize writes to avoid an older async settings update overwriting a newer one. */
   #persistFilters() {
+    this.filters.compact = this.filters.displayMode === "compact";
     const {search, ...filters} = this.filters;
     const snapshot = {...filters, collapsedGroups: [...this.collapsedGroups]};
     ConsumablesTrackerApp.#localFilters = snapshot;
@@ -98,10 +104,7 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
   }
 
   async #resolveItem(uuid) {
-    const entry = this.itemDocuments.get(uuid);
-    if (entry && entry.actor.items.get(entry.item.id) === entry.item &&
-        (game.user.isGM || entry.actor.testUserPermission(game.user, "OBSERVER"))) return entry.item;
-    return await fromUuid(uuid);
+    return resolveItemDocument(uuid, this.itemDocuments);
   }
 
   /* -------------------------------------------- */
@@ -179,6 +182,9 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
       const el = [...(this.element?.querySelectorAll("[data-action]") ?? [])].find(node =>
         node.dataset.action === focusedAction && node.dataset.uuid === focusedUuid);
       el?.focus();
+    } else if (focusedUuid) {
+      [...(this.element?.querySelectorAll("[data-uuid]") ?? [])]
+        .find(node => node.dataset.uuid === focusedUuid)?.focus();
     } else if (focusGroupKey != null) {
       const el = [...(this.element?.querySelectorAll("details[data-group-key]") ?? [])].find(node =>
         node.dataset.groupKey === focusGroupKey && node.dataset.groupType === focusGroupType);
@@ -308,6 +314,7 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
       try { item.useTitle = routeLabels[await getUseRoute(await this.#resolveItem(item.uuid))] ?? routeLabels.system; }
       catch { item.useTitle = routeLabels.system; }
     }));
+    for (const item of sorted) item.grid = getGridItemPresentation(item);
 
     const groups = Object.entries(groupedRaw)
       .map(([key, groupItems]) => ({
@@ -332,6 +339,11 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
         value: mode,
         label: game.i18n.localize(`${MODULE_ID}.ViewMode.${mode}`),
         selected: mode === this.filters.viewMode
+      })),
+      displayModeChoices: DISPLAY_MODE_OPTIONS.map(mode => ({
+        value: mode,
+        label: game.i18n.localize(`${MODULE_ID}.DisplayMode.${mode}`),
+        selected: mode === this.filters.displayMode
       })),
       showPlayerSelect: this.filters.viewMode === "player",
       showCharacterSelect: this.filters.viewMode === "character",
@@ -415,6 +427,8 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
     const { filter } = event.target.dataset;
     if (!filter) return;
     this.filters[filter] = event.target.type === "checkbox" ? event.target.checked : event.target.value;
+    if (filter === "displayMode") this.filters.compact = this.filters.displayMode === "compact";
+    else if (filter === "compact") this.filters.displayMode = this.filters.compact ? "compact" : "list";
     if (filter !== "search") this.#persistFilters();
     this.render();
   }
@@ -425,58 +439,21 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
 
   /** Open the clicked item's sheet. Bound via `data-action="openItem"` in the template. */
   static async #onOpenItem(event, target) {
-    event.preventDefault();
-    const uuid = target.dataset.uuid;
-    if (!uuid) return;
-    const item = await this.#resolveItem(uuid);
-    if (!item?.sheet) return ui.notifications.warn(game.i18n.localize(`${MODULE_ID}.OpenUnavailable`));
-    await item.sheet.render(true);
+    return openItem(event, target, {resolveItem: uuid => this.#resolveItem(uuid)});
   }
 
   static async #onRequestItem(event, target) {
-    event.preventDefault();
-    event.stopPropagation();
-    try { await createRequest(target.dataset.uuid, this.filters.recipientId); }
-    catch (error) { console.error(`${MODULE_ID} | Request failed`, error); ui.notifications.error(game.i18n.localize(`${MODULE_ID}.RequestError`)); }
+    return requestItem(event, target, {recipientId:this.filters.recipientId});
   }
 
   /** Use one consumable from the tracker, honoring PF2e Toolbelt settings and item macros. */
   static async #onUseItem(event, target) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (target.disabled) return;
-    target.disabled = true;
-    try {
-      const item = await this.#resolveItem(target.dataset.uuid ?? "");
-      await useConsumable(item, {event});
-    } catch (error) {
-      console.error(`${MODULE_ID} | Use failed`, error);
-      ui.notifications.error(game.i18n.localize(`${MODULE_ID}.UseError`));
-    } finally {
-      if (target.isConnected) target.disabled = false;
-    }
+    return useItem(event, target, {resolveItem: uuid => this.#resolveItem(uuid)});
   }
 
   /** GM-only: show or hide one NPC consumable in the players' tracker. */
   static async #onToggleReveal(event, target) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!game.user.isGM || target.disabled) return;
-    target.disabled = true;
-    try {
-      const item = await this.#resolveItem(target.dataset.uuid ?? "");
-      const actor = item?.actor ?? item?.parent;
-      if (!item || actor?.type !== "npc") return ui.notifications.warn(game.i18n.localize(`${MODULE_ID}.OpenUnavailable`));
-      const reveal = !isRevealed(item);
-      if (reveal) await item.setFlag(MODULE_ID, "revealed", true);
-      else await item.unsetFlag(MODULE_ID, "revealed");
-      ui.notifications.info(game.i18n.format(`${MODULE_ID}.${reveal ? "RevealedNotice" : "HiddenNotice"}`, {item: item.name}));
-    } catch (error) {
-      console.error(`${MODULE_ID} | Reveal failed`, error);
-      ui.notifications.error(game.i18n.localize(`${MODULE_ID}.RevealError`));
-    } finally {
-      if (target.isConnected) target.disabled = false;
-    }
+    return toggleReveal(event, target, {resolveItem: uuid => this.#resolveItem(uuid)});
   }
 
   /** GM-only: open the blacklist configuration form. */
@@ -502,3 +479,10 @@ export class ConsumablesTrackerApp extends HandlebarsApplicationMixin(Applicatio
     this.render();
   }
 }
+
+export {
+  registerPartySheetIntegration,
+  renderPartySheetConsumables,
+  closePartySheetConsumables,
+  refreshOpenPartySheets
+} from "./party-sheet-integration.mjs";

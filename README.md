@@ -14,15 +14,18 @@ Copy this folder as `Data/modules/pf2e-consumables-tracker/` and enable it in th
 game.modules.get("pf2e-consumables-tracker").api.open();
 ```
 
-There is deliberately no button in the right-hand Actors sidebar. See [GUIDE.md](GUIDE.md) for permissions, requests and troubleshooting.
+There is deliberately no button in the right-hand Actors sidebar. The native Party Actor sheet also has a **Consumables** tab with a small button for opening the full tracker. See [GUIDE.md](GUIDE.md) for permissions, requests and troubleshooting.
 
 ## Features and limitations
+
+- **Party Actor sheet integration (1.2.0)**: the native Party Actor sheet includes a **Consumables** tab for the opened party's permitted player-character members, with search/category filters, grouping, sorting, list/compact/icon display modes and a button to open the full tracker. It does not add hostile or unrelated NPC inventories.
+- **Icon-grid display (1.2.0)**: choose List, Compact list or Icon grid in the standalone tracker. Grid tiles show item images, separate quantity and charge badges, depleted state, side/container/identification markers and localized tooltips; item actions remain keyboard- and touch-accessible.
 
 - **Use** button (1.1.5) on every consumable you own, right in the tracker. It follows PF2e Toolbelt exactly like its sheet ▶ button: spell scrolls/wands use the system cast flow, a linked Toolbelt item macro decides consumption, and **Use Consumable** uses Toolbelt's chat card; without Toolbelt the system `consume()` runs. Optional confirmation (personal setting, on by default). Empty items are disabled.
 - **Side markers** (1.1.5): every row is marked as Player character, Ally or Enemy (colored badge and stripe) by token disposition, and you can group by **Side**. GM toggles add allied and/or hostile NPCs of the active combat.
 - **Item card on use** (1.1.7): using a consumable from the tracker or a delivery message posts its item card (without its own consume button) before the system use. Cards and every use message of **enemy NPCs** and **unidentified items** are whispered to GMs only. World setting **Post item card on use**, on by default. Toolbelt routes keep Toolbelt's own card; scrolls and wands post the system spell card.
 - **Reveal NPC consumables** (1.1.7): the GM clicks the eye button on any allied or enemy NPC consumable in the tracker to show it in the players' tracker (marked “Shown to players”), and clicks again to hide it. Works independently of ally sharing, only for visible combatants of the active combat; unidentified items keep their mystified name and image. Players get read-only display data, never sheet access.
-- Party, player or character views; category, trait or character groups; search and sorting. Quick filters, collapsible groups, compact mode, charge counts and container markers are available; client preferences are remembered. Newly configured worlds show container contents by default; existing saved settings are unchanged. Player visibility is bounded by Foundry document permissions.
+- Party, player or character views; category, trait or character groups; search and sorting. Quick filters, collapsible groups, list/compact/icon display modes, charge counts and container markers are available; client preferences are remembered, and the previous compact preference migrates to the matching display mode. Newly configured worlds show container contents by default; existing saved settings are unchanged. Player visibility is bounded by Foundry document permissions.
 - GM-only toggle adds hostile NPC participants of the active combat, including unlinked tokens; it does not add unrelated NPCs elsewhere on the scene. The GM’s choices are remembered between openings and do not expose enemies to players. Multiple linked tokens of the same actor appear once.
 - Optional GM world setting shares identified consumable display data of visible friendly NPC combatants with players, even without NPC-sheet permissions. It is off by default, excludes hidden tokens/combatants and unidentified items, and respects the blacklist and container setting. Shared NPC rows are read-only; no NPC transfer or item-sheet access is granted.
 - Requests: the player chooses an owned recipient and requests **one** item. An online player owner approves or declines in whispered chat; the active GM confirms and executes the system transfer. For “request to use”, the recipient separately clicks Use in the delivery message, on their client. No automatic roll or consumption is performed by the GM.
@@ -32,11 +35,11 @@ There is deliberately no button in the right-hand Actors sidebar. See [GUIDE.md]
 
 ## Compatibility
 
-Targets Foundry VTT 13+ with PF2e or SF2e. The transfer and use APIs and both systems need testing in your actual versions: no live Foundry environment was available for this build. The manifest lists Foundry 14 as verified based on the author's own testing.
+Targets Foundry VTT 13+ with PF2e or SF2e. The 1.2.0 Party sheet and icon-grid UI were smoke-tested live in Foundry 14.371 with SF2e 1.7.2 as GM `Gamemaster2` and independent player `Player3`, including permissions, empty state, live refresh, item opening and cancelled use confirmation. The PF2e integration was reviewed against PF2e 8.7.2 source but was not live-tested. Transfer workflows, Toolbelt interoperability and your exact system versions still need testing in your own worlds. Manifest `verified` values are unchanged.
 
 ## Publishing a release
 
-The source archive is intended for GitHub Desktop. Copy its contents into a repository (preserve `.git`), commit and push. The workflow `.github/workflows/release.yml` runs tests and builds `module.json` and `module.zip` when a matching version tag (e.g. `v1.1.7`) is pushed. URLs are generated from the actual repository; nothing is published by installing the source. Enable GitHub Actions and allow workflow write permissions as needed. A release manifest exists only after a successful published release.
+The source archive is intended for GitHub Desktop. Copy its contents into a repository (preserve `.git`), commit and push. The workflow `.github/workflows/release.yml` runs tests and builds `module.json` and `module.zip` when a matching version tag (e.g. `v1.2.0`) is pushed. URLs are generated from the actual repository; nothing is published by installing the source. Enable GitHub Actions and allow workflow write permissions as needed. A release manifest exists only after a successful published release.
 
 ## Migration
 

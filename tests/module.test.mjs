@@ -359,3 +359,224 @@ test('GM reveals chosen NPC consumables; players get only display data',async()=
  game.user=alice;assert.deepEqual((await querySharedCombatAllies()).items,[]);
  delete gm.query;game.combats.active=null;
 });
+
+test('display mode migrates legacy compact and persists icon selection', async()=>{
+  const oldFilters=values.lastFilters, oldUser=game.user;
+  try {
+    game.user=gm;game.combats.active=null;values.lastFilters={compact:true};
+    const {ConsumablesTrackerApp:LegacyApp}=await import('../scripts/apps/consumables-tracker-app.mjs?case=legacy-compact');
+    const legacy=new LegacyApp();
+    assert.equal(legacy.filters.displayMode,'compact');
+    assert.equal(legacy.filters.compact,true);
+    const legacyContext=await legacy._prepareContext({});
+    assert.deepEqual(legacyContext.displayModeChoices.map(choice=>choice.value),['list','compact','icons']);
+
+    values.lastFilters={displayMode:'icons',compact:true};
+    const {ConsumablesTrackerApp:IconApp}=await import('../scripts/apps/consumables-tracker-app.mjs?case=saved-icons');
+    const iconApp=new IconApp();
+    assert.equal(iconApp.filters.displayMode,'icons');
+    assert.equal(iconApp.filters.compact,false);
+    const select={type:'select-one',dataset:{filter:'displayMode'},value:'icons',addEventListener(_event,handler){this.handler=handler}};
+    iconApp.element={querySelector:()=>null,querySelectorAll:selector=>selector==='select[data-filter]'?[select]:[]};
+    iconApp._onRender({},{});select.handler({target:select});await iconApp.persistQueue;
+    assert.equal(values.lastFilters.displayMode,'icons');
+    assert.equal(values.lastFilters.compact,false);
+  } finally { values.lastFilters=oldFilters;game.user=oldUser; }
+});
+
+test('standalone grid refresh preserves UUID-only focus',async()=>{
+  const oldFilters=values.lastFilters,oldUser=game.user;
+  try {
+    game.user=gm;game.combats.active=null;values.lastFilters={};
+    const {ConsumablesTrackerApp:FreshApp}=await import('../scripts/apps/consumables-tracker-app.mjs?case=uuid-focus');
+    const app=new FreshApp(),body=fakeElement('div'),oldTile=fakeElement('span'),newTile=fakeElement('span');
+    oldTile.dataset.uuid='Actor.source.Item.item';newTile.dataset.uuid=oldTile.dataset.uuid;
+    const ownerDocument={activeElement:oldTile};oldTile.ownerDocument=ownerDocument;newTile.ownerDocument=ownerDocument;
+    app.element={querySelector:selector=>selector==='.pct-body'?body:selector===':focus'?oldTile:null,querySelectorAll:selector=>selector==='[data-uuid]'?[newTile]:[]};
+    await app.render();
+    assert.equal(ownerDocument.activeElement,newTile);
+  } finally { values.lastFilters=oldFilters;game.user=oldUser; }
+});
+
+test('explicit party actor resolution preserves fallback and permissions without combat NPCs',async()=>{
+  const oldUser=game.user, oldCombat=game.combats.active;
+  const firstParty={id:'party-first',type:'party',members:[source]};
+  const restricted=actor('party-restricted','nobody');restricted.testUserPermission=()=>false;
+  const secondParty={id:'party-second',type:'party',members:[target,restricted]};
+  actors.set(firstParty.id,firstParty);actors.set(secondParty.id,secondParty);
+  try {
+    game.user=alice;
+    assert.deepEqual(Data.getTrackedActors('party',{partyActor:secondParty}),[target,restricted]);
+    assert.equal(typeof Data.getPartyConsumables,'function');
+    const rows=Data.getPartyConsumables(secondParty,{ignoreContainerItems:false,blacklist:[]});
+    assert.ok(rows.length>0);
+    assert.ok(rows.every(row=>row.actorId===target.id));
+    const npc={...actor('party-combat-npc','nobody'),type:'npc',items:new Collection()};
+    npc.items.set('n',{...item,id:'n',parent:npc});
+    game.combats.active={id:'party-battle',active:true,combatants:[{actor:npc,token:{disposition:-1}}]};
+    assert.ok(Data.getPartyConsumables(secondParty,{ignoreContainerItems:false,blacklist:[]}).every(row=>row.actorId!==npc.id));
+    secondParty.members=[];
+    const fallback=Data.getTrackedActors('party',{partyActor:secondParty});
+    assert.ok(fallback.includes(source));assert.ok(fallback.includes(target));
+    assert.deepEqual(Data.getPartyConsumables(secondParty,{ignoreContainerItems:false,blacklist:[]}),[]);
+  } finally {
+    actors.delete(firstParty.id);actors.delete(secondParty.id);actors.delete(restricted.id);
+    game.combats.active=oldCombat;game.user=oldUser;
+  }
+});
+
+test('party context filters groups and sorts consumables',async()=>{
+  const integration=await import('../scripts/apps/party-sheet-integration.mjs?case=party-filters');
+  assert.equal(typeof integration.preparePartySheetContext,'function');
+  const {sheet,member}=fakePartySheet();
+  member.items.set('party-ammo',{...item,id:'party-ammo',name:'Ammo',uuid:'Actor.party-sheet-member.Item.party-ammo',parent:member,system:{...item.system,category:'ammo',level:{value:1}}});
+  member.items.set('party-potion-high',{...item,id:'party-potion-high',name:'Potion',uuid:'Actor.party-sheet-member.Item.party-potion-high',parent:member,system:{...item.system,category:'potion',level:{value:5}}});
+  const base={search:'',category:'',groupBy:'category',sortBy:'name',sortDir:'asc',displayMode:'icons'};
+  game.user=gm;game.combats.active=null;
+  let context=await integration.preparePartySheetContext(sheet,{...base,search:'ammo'});
+  assert.deepEqual(context.items.map(row=>row.name),['Ammo']);assert.equal(context.groups[0].key,'ammo');
+  context=await integration.preparePartySheetContext(sheet,{...base,category:'potion'});
+  assert.deepEqual(context.items.map(row=>row.name),['Potion','Potion <test>']);
+  context=await integration.preparePartySheetContext(sheet,{...base,groupBy:'character',sortBy:'level',sortDir:'desc'});
+  assert.deepEqual(context.items.map(row=>row.level),[5,1,1]);assert.equal(context.groups[0].key,'party-sheet-member');
+  assert.ok(context.categoryChoices.some(choice=>choice.value==='ammo'));
+  assert.deepEqual(context.displayModeChoices.map(choice=>choice.value),['list','compact','icons']);
+});
+
+test('grid presentation keeps quantity charges and depleted state distinct',()=>{
+  assert.equal(typeof Data.getGridItemPresentation,'function');
+  const row={name:'Potion',actorName:'Alice',quantity:2,charges:{value:1,max:3},level:4,rarity:'rare',category:'potion',containerName:'Bag',inContainer:true,unidentified:true,empty:false,side:'pc',sideLabel:'Player character'};
+  const grid=Data.getGridItemPresentation(row);
+  assert.equal(grid.showQuantity,true);assert.equal(grid.quantityLabel,'×2');
+  assert.equal(grid.showCharges,true);assert.equal(grid.chargeLabel,'1/3');
+  assert.equal(grid.empty,false);assert.match(grid.tooltip,/Potion/);assert.match(grid.tooltip,/Alice/);
+  assert.match(grid.tooltip,/Grid\.Charges/);assert.match(grid.tooltip,/Bag/);
+  assert.match(grid.openLabel,/Potion/);assert.match(grid.openLabel,/Grid\.Owner/);assert.match(grid.openLabel,/Grid\.Charges/);assert.match(grid.openLabel,/Bag/);
+  const depleted=Data.getGridItemPresentation({...row,quantity:0,charges:{value:0,max:3},empty:true});
+  assert.equal(depleted.empty,true);assert.equal(depleted.showQuantity,false);assert.equal(depleted.showCharges,true);
+});
+
+function fakeElement(tag='div',initialClass='') {
+  const classes=new Set(initialClass.split(/\s+/).filter(Boolean));
+  const element={tagName:tag.toUpperCase(),dataset:{},attributes:{},children:[],listeners:{},textContent:'',hidden:false,parent:null,ownerDocument:null,scrollTop:0};
+  let innerHTML='';Object.defineProperty(element,'innerHTML',{get:()=>innerHTML,set:value=>{innerHTML=value;element.scrollTop=0;}});
+  element.focus=()=>{if(element.ownerDocument)element.ownerDocument.activeElement=element;};
+  Object.defineProperty(element,'parentNode',{get:()=>element.parent});
+  Object.defineProperty(element,'className',{get:()=>[...classes].join(' '),set:value=>{classes.clear();String(value).split(/\s+/).filter(Boolean).forEach(name=>classes.add(name));}});
+  element.setAttribute=(name,value)=>{element.attributes[name]=String(value);};
+  element.getAttribute=name=>element.attributes[name]??null;
+  element.contains=node=>node===element||element.children.includes(node)||element.children.some(child=>child.contains?.(node));
+  element.classList={add:(...names)=>names.forEach(name=>classes.add(name)),remove:(...names)=>names.forEach(name=>classes.delete(name)),contains:name=>classes.has(name),toggle:(name,force)=>{const enabled=force??!classes.has(name);if(enabled)classes.add(name);else classes.delete(name);return enabled;}};
+  element.append=(...nodes)=>{for(const node of nodes){node.parent=element;element.children.push(node);} };
+  element.remove=()=>{if(element.parent)element.parent.children=element.parent.children.filter(child=>child!==element);element.parent=null;};
+  element.addEventListener=(type,handler)=>{(element.listeners[type]??=[]).push(handler);};
+  element.removeEventListener=(type,handler)=>{element.listeners[type]=(element.listeners[type]??[]).filter(fn=>fn!==handler);};
+  element.closest=selector=>(selector==='[data-tab]'&&element.dataset.tab)||(selector==='[data-party-filter]'&&element.dataset.partyFilter)||(selector==='[data-party-action]'&&element.dataset.partyAction)||(selector==='[data-action]'&&element.dataset.action)?element:null;
+  element.click=()=>{const event={target:element,preventDefault(){},stopPropagation(){}};let current=element;while(current){for(const handler of current.listeners.click??[])handler(event);current=current.parent;}};
+  element.querySelector=()=>null;element.querySelectorAll=()=>[];
+  return element;
+}
+
+function fakePartySheet() {
+  const root=fakeElement('form'),nav=fakeElement('nav'),container=fakeElement('section','container');
+  root.querySelector=selector=>selector==='form > nav'?nav:selector==='.container'?container:null;
+  for(const tab of ['overview','exploration','inventory']) {
+    const anchor=fakeElement('a',tab==='overview'?'active':'');anchor.dataset.tab=tab;nav.append(anchor);
+    const panel=fakeElement('div',`tab${tab==='overview'?' active':''}`);panel.dataset.tab=tab;container.append(panel);
+  }
+  nav.addEventListener('click',event=>{
+    const anchor=event.target.closest('[data-tab]');if(!anchor)return;
+    for(const child of nav.children)child.classList.toggle('active',child===anchor);
+    for(const child of container.children)if(child.dataset.tab)child.classList.toggle('active',child.dataset.tab===anchor.dataset.tab);
+  });
+  const member=actor('party-sheet-member','alice');
+  member.items.set('party-potion',{...item,id:'party-potion',uuid:'Actor.party-sheet-member.Item.party-potion',parent:member});
+  const party={id:'party-sheet',type:'party',members:[member]};
+  return {sheet:{actor:party,element:[root]},root,nav,container,member};
+}
+
+test('party sheet integration injects once, refreshes, preserves active tab and cleans up',async()=>{
+  const integration=await import('../scripts/apps/consumables-tracker-app.mjs?case=party-integration');
+  assert.equal(typeof integration.registerPartySheetIntegration,'function');
+  assert.equal(typeof integration.renderPartySheetConsumables,'function');
+  assert.equal(typeof integration.closePartySheetConsumables,'function');
+  const renderCount=hooks.renderActorSheet?.length??0;
+  integration.registerPartySheetIntegration();
+  assert.equal(hooks.renderActorSheet.length,renderCount+1);
+  assert.ok(hooks.closeActorSheet.length>0);
+
+  const oldDocument=globalThis.document, oldHandlebars=foundry.applications.handlebars, oldUser=game.user;
+  const contexts=[];
+  foundry.applications.handlebars={loadTemplates:async()=>{},renderTemplate:async(_template,context)=>{contexts.push(context);return '<div class="pct-party-grid">grid</div>';}};
+  globalThis.document={createElement:tag=>fakeElement(tag)};
+  try {
+    game.user=gm;game.combats.active=null;
+    const {sheet,root,nav,container,member}=fakePartySheet();
+    await integration.renderPartySheetConsumables(sheet,[root]);
+    assert.equal(nav.children.length,4);assert.equal(container.children.length,4);
+    assert.ok(container.children.at(-1).classList.contains('content'));
+    assert.equal(contexts.at(-1).items.length,1);
+    assert.equal(contexts.at(-1).groups[0].key,'potion');
+    await integration.renderPartySheetConsumables(sheet,[root]);
+    assert.equal(nav.children.length,4);assert.equal(container.children.length,4);
+    member.items.set('party-second',{...item,id:'party-second',uuid:'Actor.party-sheet-member.Item.party-second',parent:member});
+    await integration.renderPartySheetConsumables(sheet,[root]);
+    assert.equal(contexts.at(-1).items.length,2);
+    nav.children.at(-1).click();
+    assert.equal(nav.children.at(-1).classList.contains('active'),true);
+    await integration.renderPartySheetConsumables(sheet,[root]);
+    assert.equal(nav.children.at(-1).classList.contains('active'),true);
+    const beforeFilterClick=contexts.length;const groupSelect=fakeElement('select');groupSelect.dataset.partyFilter='groupBy';groupSelect.value='category';container.children.at(-1).append(groupSelect);
+    await container.children.at(-1).listeners.click[0]({target:groupSelect,type:'click'});
+    assert.equal(contexts.length,beforeFilterClick);
+    const mode=fakeElement('select');mode.dataset.partyFilter='displayMode';mode.value='list';container.children.at(-1).append(mode);
+    await container.children.at(-1).listeners.change[0]({target:mode,type:'change'});
+    assert.equal(contexts.at(-1).filters.displayMode,'list');
+    const replacement=fakePartySheet();sheet.element=[replacement.root];
+    await integration.renderPartySheetConsumables(sheet,[replacement.root]);
+    assert.equal(contexts.at(-1).filters.displayMode,'list');
+    assert.equal(nav.children.length,3);assert.equal(container.children.length,3);
+    assert.equal(replacement.nav.children.length,4);assert.equal(replacement.container.children.length,4);
+    assert.equal(replacement.nav.children.at(-1).classList.contains('active'),true);
+    const beforeRefresh=contexts.length;
+    integration.refreshOpenPartySheets({item:{parent:actor('unrelated-party-item','alice')}});
+    await new Promise(resolve=>setTimeout(resolve,0));assert.equal(contexts.length,beforeRefresh);
+    integration.refreshOpenPartySheets({item:{parent:member}});
+    await new Promise(resolve=>setTimeout(resolve,0));assert.equal(contexts.length,beforeRefresh+1);
+    integration.closePartySheetConsumables(sheet);
+    assert.equal(replacement.nav.children.length,3);assert.equal(replacement.container.children.length,3);
+  } finally { globalThis.document=oldDocument;foundry.applications.handlebars=oldHandlebars;game.user=oldUser; }
+});
+
+test('party panel ignores an older async render that finishes last',async()=>{
+  const integration=await import('../scripts/apps/consumables-tracker-app.mjs?case=stale-party-render');
+  const oldDocument=globalThis.document, oldHandlebars=foundry.applications.handlebars, oldUser=game.user;
+  let releaseFirst, markStarted;const firstGate=new Promise(resolve=>{releaseFirst=resolve});const firstStarted=new Promise(resolve=>{markStarted=resolve});let calls=0;
+  foundry.applications.handlebars={loadTemplates:async()=>{},renderTemplate:async()=>{calls++;if(calls===1){markStarted();await firstGate;return '<div>stale</div>';}return '<div>fresh</div>';}};
+  globalThis.document={createElement:tag=>fakeElement(tag)};
+  try {
+    game.user=gm;game.combats.active=null;
+    const {sheet,root,container}=fakePartySheet();
+    const stale=integration.renderPartySheetConsumables(sheet,[root]);await firstStarted;
+    const fresh=integration.renderPartySheetConsumables(sheet,[root]);await fresh;
+    releaseFirst();await stale;
+    assert.equal(container.children.at(-1).innerHTML,'<div>fresh</div>');
+  } finally { globalThis.document=oldDocument;foundry.applications.handlebars=oldHandlebars;game.user=oldUser; }
+});
+
+test('party panel restores focus and scroll after refresh',async()=>{
+  const integration=await import('../scripts/apps/consumables-tracker-app.mjs?case=party-focus');
+  const oldDocument=globalThis.document, oldHandlebars=foundry.applications.handlebars, oldUser=game.user;
+  foundry.applications.handlebars={loadTemplates:async()=>{},renderTemplate:async()=>'<div>fresh</div>'};
+  globalThis.document={createElement:tag=>fakeElement(tag)};
+  try {
+    game.user=gm;game.combats.active=null;
+    const {sheet,root,container}=fakePartySheet();await integration.renderPartySheetConsumables(sheet,[root]);
+    const panel=container.children.at(-1);const oldButton=fakeElement('button'),newButton=fakeElement('button');
+    oldButton.dataset.action='useItem';oldButton.dataset.uuid='Actor.party-sheet-member.Item.party-potion';newButton.dataset.action=oldButton.dataset.action;newButton.dataset.uuid=oldButton.dataset.uuid;
+    panel.append(oldButton);panel.ownerDocument={activeElement:oldButton};oldButton.ownerDocument=panel.ownerDocument;newButton.ownerDocument=panel.ownerDocument;panel.scrollTop=42;
+    panel.querySelectorAll=selector=>selector==='[data-action][data-uuid]'?[newButton]:[];
+    await integration.renderPartySheetConsumables(sheet,[root]);
+    assert.equal(panel.ownerDocument.activeElement,newButton);assert.equal(panel.scrollTop,42);
+  } finally { globalThis.document=oldDocument;foundry.applications.handlebars=oldHandlebars;game.user=oldUser; }
+});

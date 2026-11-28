@@ -4,11 +4,13 @@ import { BlacklistConfigApp } from "./apps/blacklist-config-app.mjs";
 import { registerRequestHooks } from "./requests.mjs";
 import { registerCombatQuery } from "./combat-consumables.mjs";
 import { useConsumable, registerUseHooks } from "./use-consumable.mjs";
+import { registerPartySheetIntegration, refreshOpenPartySheets } from "./apps/party-sheet-integration.mjs";
 
 Hooks.once("init", () => {
   registerRequestHooks();
   registerCombatQuery();
   registerUseHooks();
+  registerPartySheetIntegration({openTracker: () => ConsumablesTrackerApp.open()});
   Handlebars.registerHelper("pctEq", (a, b) => a === b);
   // Register settings during init.
 
@@ -19,7 +21,10 @@ Hooks.once("init", () => {
     config: true,
     type: Boolean,
     default: false,
-    onChange: () => ConsumablesTrackerApp.refreshOpenInstance()
+    onChange: () => {
+      ConsumablesTrackerApp.refreshOpenInstance();
+      refreshOpenPartySheets();
+    }
   });
 
   game.settings.register(MODULE_ID, "restrictPlayerView", {
@@ -59,7 +64,10 @@ Hooks.once("init", () => {
     config: false,
     type: Array,
     default: [],
-    onChange: () => ConsumablesTrackerApp.refreshOpenInstance()
+    onChange: () => {
+      ConsumablesTrackerApp.refreshOpenInstance();
+      refreshOpenPartySheets();
+    }
   });
 
   // Per-player memory of their last-used view/group/sort choices (not shown in the settings
@@ -96,6 +104,9 @@ Hooks.once("init", () => {
   const preloadTemplates = foundry.applications.handlebars.loadTemplates;
   preloadTemplates([
     `modules/${MODULE_ID}/templates/consumables-tracker.hbs`,
+    `modules/${MODULE_ID}/templates/consumables-list.hbs`,
+    `modules/${MODULE_ID}/templates/consumables-grid.hbs`,
+    `modules/${MODULE_ID}/templates/party-consumables.hbs`,
     `modules/${MODULE_ID}/templates/blacklist-config.hbs`
   ]);
 });
@@ -154,6 +165,7 @@ Hooks.on("getSceneControlButtons", (controls) => {
 function refreshIfCharacterItem(item) {
   if (item.parent?.documentName === "Actor" && ["character", "npc"].includes(item.parent.type)) {
     ConsumablesTrackerApp.refreshOpenInstance();
+    refreshOpenPartySheets({item});
   }
 }
 
@@ -162,7 +174,10 @@ Hooks.on("updateItem", refreshIfCharacterItem);
 Hooks.on("deleteItem", refreshIfCharacterItem);
 
 function refreshIfCharacterActor(actor) {
-  if (["character", "npc", "party"].includes(actor.type)) ConsumablesTrackerApp.refreshOpenInstance();
+  if (["character", "npc", "party"].includes(actor.type)) {
+    ConsumablesTrackerApp.refreshOpenInstance();
+    refreshOpenPartySheets({actor});
+  }
 }
 
 Hooks.on("createActor", refreshIfCharacterActor);

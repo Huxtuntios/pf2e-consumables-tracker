@@ -1,0 +1,29 @@
+<ul class="pct-item-grid" role="list">
+  {{#each items}}
+    <li class="pct-grid-item pct-row-{{this.side}} {{#if this.empty}}pct-item-empty{{/if}}">
+      <div class="pct-grid-tile" data-tooltip-text="{{this.grid.tooltip}}" data-tooltip-class="pf2e" data-tooltip-direction="UP">
+        {{#if this.canOpen}}
+          <button type="button" class="pct-grid-open" data-action="openItem" data-uuid="{{this.uuid}}" aria-label="{{this.grid.openLabel}}" title="{{this.grid.tooltip}}">
+        {{else}}
+          <span class="pct-grid-open pct-grid-readonly" role="img" tabindex="0" data-uuid="{{this.uuid}}" aria-label="{{this.grid.accessibleLabel}}" title="{{this.grid.tooltip}}">
+        {{/if}}
+          <img class="pct-grid-img" src="{{this.img}}" alt="" />
+          {{#if this.grid.showQuantity}}<span class="pct-grid-badge pct-grid-quantity">{{this.grid.quantityLabel}}</span>{{/if}}
+          {{#if this.grid.showCharges}}<span class="pct-grid-badge pct-grid-charges"><i class="fa-solid fa-bolt" aria-hidden="true"></i> {{this.grid.chargeLabel}}</span>{{/if}}
+          <span class="pct-grid-indicators">
+            {{#if this.unidentified}}<span class="pct-grid-indicator pct-grid-unidentified" role="img" aria-label="{{localize 'pf2e-consumables-tracker.Grid.Unidentified'}}" title="{{localize 'pf2e-consumables-tracker.Grid.Unidentified'}}"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i></span>{{/if}}
+            {{#if this.inContainer}}<span class="pct-grid-indicator pct-grid-container" role="img" aria-label="{{localize 'pf2e-consumables-tracker.InContainer'}}{{#if this.containerName}}: {{this.containerName}}{{/if}}" title="{{localize 'pf2e-consumables-tracker.InContainer'}}{{#if this.containerName}}: {{this.containerName}}{{/if}}"><i class="fa-solid fa-box" aria-hidden="true"></i></span>{{/if}}
+            {{#if this.revealed}}<span class="pct-grid-indicator pct-grid-revealed" role="img" aria-label="{{localize 'pf2e-consumables-tracker.RevealedHint'}}" title="{{localize 'pf2e-consumables-tracker.RevealedHint'}}"><i class="fa-solid fa-eye" aria-hidden="true"></i></span>{{/if}}
+            {{#if this.grid.empty}}<span class="pct-grid-indicator pct-grid-empty" role="img" aria-label="{{localize 'pf2e-consumables-tracker.Grid.Empty'}}" title="{{localize 'pf2e-consumables-tracker.Grid.Empty'}}"><i class="fa-solid fa-ban" aria-hidden="true"></i></span>{{/if}}
+          </span>
+        {{#if this.canOpen}}</button>{{else}}</span>{{/if}}
+        <span class="pct-grid-side pct-side-{{this.side}}" role="img" title="{{this.sideLabel}}" aria-label="{{this.sideLabel}}"><i class="{{this.sideIcon}}" aria-hidden="true"></i></span>
+        <div class="pct-grid-actions">
+          {{#if this.canUse}}<button type="button" class="pct-grid-action pct-use-btn" data-action="useItem" data-uuid="{{this.uuid}}" aria-label="{{this.grid.useLabel}}" title="{{#if this.useDisabled}}{{localize 'pf2e-consumables-tracker.UseEmpty'}}{{else}}{{this.useTitle}}{{/if}}" {{#if this.useDisabled}}disabled{{/if}}><i class="fa-solid fa-play" aria-hidden="true"></i></button>{{/if}}
+          {{#if this.canRequest}}<button type="button" class="pct-grid-action pct-request-btn" data-action="requestItem" data-uuid="{{this.uuid}}" aria-label="{{this.grid.requestLabel}}" title="{{localize 'pf2e-consumables-tracker.Request'}}"><i class="fa-solid fa-hand" aria-hidden="true"></i></button>{{/if}}
+          {{#if this.canReveal}}<button type="button" class="pct-grid-action pct-reveal-btn {{#if this.revealed}}pct-reveal-active{{/if}}" data-action="toggleReveal" data-uuid="{{this.uuid}}" aria-label="{{this.grid.revealLabel}}" aria-pressed="{{#if this.revealed}}true{{else}}false{{/if}}" title="{{#if this.revealed}}{{localize 'pf2e-consumables-tracker.HideFromPlayers'}}{{else}}{{localize 'pf2e-consumables-tracker.RevealToPlayers'}}{{/if}}"><i class="fa-solid {{#if this.revealed}}fa-eye-slash{{else}}fa-eye{{/if}}" aria-hidden="true"></i></button>{{/if}}
+        </div>
+      </div>
+    </li>
+  {{/each}}
+</ul>

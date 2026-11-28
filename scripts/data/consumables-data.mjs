@@ -53,10 +53,10 @@ function getAllPlayerCharacters() {
  * Resolve which actors should be shown for a given view mode.
  *
  * @param {"party"|"player"|"character"} mode
- * @param {{actorId?: string|null, userId?: string|null}} options
+ * @param {{actorId?: string|null, userId?: string|null, partyActor?: Actor|null}} options
  * @returns {Actor[]}
  */
-export function getTrackedActors(mode, { actorId = null, userId = null } = {}) {
+export function getTrackedActors(mode, { actorId = null, userId = null, partyActor = null } = {}) {
   const allCharacters = getAllPlayerCharacters();
 
   switch (mode) {
@@ -74,8 +74,7 @@ export function getTrackedActors(mode, { actorId = null, userId = null } = {}) {
 
     case "party":
     default: {
-      const partyActor = getActivePartyActor();
-      const members = getPartyMembers(partyActor);
+      const members = getPartyMembers(partyActor ?? getActivePartyActor());
       return members.length ? members : allCharacters;
     }
   }
@@ -166,6 +165,40 @@ export function sideFields(side) {
   return {side: key, sideLabel: getSideLabel(key), sideIcon: SIDE_ICONS[key]};
 }
 
+/** Presentation-only fields shared by the standalone grid and the Party sheet panel. */
+export function getGridItemPresentation(item) {
+  const showQuantity = Number(item.quantity) > 1;
+  const showCharges = Boolean(item.charges);
+  const lines = [
+    item.name,
+    game.i18n.format(`${MODULE_ID}.Grid.Owner`, {name:item.actorName}),
+    game.i18n.format(`${MODULE_ID}.Grid.Quantity`, {count:item.quantity})
+  ];
+  if (showCharges) lines.push(game.i18n.format(`${MODULE_ID}.Grid.Charges`, item.charges));
+  lines.push(
+    game.i18n.format(`${MODULE_ID}.Grid.Level`, {level:item.level}),
+    game.i18n.format(`${MODULE_ID}.Grid.Rarity`, {rarity:item.rarity})
+  );
+  if (item.inContainer) lines.push(game.i18n.format(`${MODULE_ID}.Grid.Container`, {name:item.containerName || game.i18n.localize(`${MODULE_ID}.InContainer`)}));
+  if (item.unidentified) lines.push(game.i18n.localize(`${MODULE_ID}.Grid.Unidentified`));
+  if (item.empty) lines.push(game.i18n.localize(`${MODULE_ID}.Grid.Empty`));
+  const accessibleLabel = lines.join("; ");
+  const statusLabel = lines.slice(1).join("; ");
+  return {
+    showQuantity,
+    quantityLabel: `×${item.quantity}`,
+    showCharges,
+    chargeLabel: item.charges ? `${item.charges.value}/${item.charges.max}` : "",
+    empty:Boolean(item.empty),
+    tooltip:lines.join("\n"),
+    accessibleLabel,
+    openLabel:`${game.i18n.format(`${MODULE_ID}.Grid.OpenItem`, {item:item.name})} — ${statusLabel}`,
+    useLabel:game.i18n.format(`${MODULE_ID}.Grid.UseItem`, {item:item.name}),
+    requestLabel:game.i18n.format(`${MODULE_ID}.Grid.RequestItem`, {item:item.name}),
+    revealLabel:game.i18n.format(`${MODULE_ID}.Grid.${item.revealed ? "HideItem" : "RevealItem"}`, {item:item.name})
+  };
+}
+
 /**
  * Convert a raw pf2e/sf2e Item document into the plain object the tracker app renders.
  */
@@ -221,6 +254,13 @@ export function getActorConsumables(actor, { ignoreContainerItems, blacklist, si
       return true;
     })
     .map((item) => normalizeConsumable(item, actor, { side, displayName }));
+}
+
+/** Consumables for one explicit Party Actor, bounded by the current user's permissions. */
+export function getPartyConsumables(partyActor, { ignoreContainerItems, blacklist }) {
+  return getPartyMembers(partyActor)
+    .filter(actor => game.user.isGM || actor.testUserPermission(game.user, "OBSERVER"))
+    .flatMap(actor => getActorConsumables(actor, {ignoreContainerItems, blacklist, side:"pc"}));
 }
 
 /* -------------------------------------------- */

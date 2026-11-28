@@ -162,6 +162,14 @@
    is resized instead of being squeezed down to a near-fixed width by fixed-size siblings. */
 .pf2e-consumables-tracker .pct-item-name {
   flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -235,6 +243,253 @@
   opacity: 0.6;
   padding: 2rem 1rem;
   font-style: italic;
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Icon grid                                                              */
+/* ---------------------------------------------------------------------- */
+
+.pf2e-consumables-tracker .pct-item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: .4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pf2e-consumables-tracker .pct-grid-item {
+  min-inline-size: 0;
+  border-inline-start: 3px solid transparent;
+}
+
+.pf2e-consumables-tracker .pct-grid-item.pct-row-pc { border-inline-start-color: var(--pct-side-pc); }
+.pf2e-consumables-tracker .pct-grid-item.pct-row-ally { border-inline-start-color: var(--pct-side-ally); }
+.pf2e-consumables-tracker .pct-grid-item.pct-row-neutral { border-inline-start-color: var(--pct-side-neutral); }
+.pf2e-consumables-tracker .pct-grid-item.pct-row-enemy { border-inline-start-color: var(--pct-side-enemy); }
+
+.pf2e-consumables-tracker .pct-grid-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .25rem;
+  min-inline-size: 0;
+  padding: .3rem .25rem .2rem;
+  border: 1px solid var(--color-border-light-tertiary, #7a7971);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .04);
+}
+
+.pf2e-consumables-tracker .pct-grid-open {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.pf2e-consumables-tracker .pct-grid-readonly { cursor: default; }
+
+.pf2e-consumables-tracker .pct-grid-img {
+  display: block;
+  inline-size: 40px;
+  block-size: 40px;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.pf2e-consumables-tracker .pct-grid-badge,
+.pf2e-consumables-tracker .pct-grid-indicator,
+.pf2e-consumables-tracker .pct-grid-side {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .15rem;
+  border-radius: 3px;
+  font-size: .65rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.pf2e-consumables-tracker .pct-grid-badge {
+  position: absolute;
+  padding: .05rem .25rem;
+  color: #fff;
+  background: rgba(0, 0, 0, .78);
+}
+
+.pf2e-consumables-tracker .pct-grid-quantity { inset-block-start: 2px; inset-inline-end: 2px; }
+.pf2e-consumables-tracker .pct-grid-charges { inset-block-end: 2px; inset-inline-end: 2px; }
+
+.pf2e-consumables-tracker .pct-grid-side {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 18px;
+  block-size: 18px;
+  color: #fff;
+}
+
+.pf2e-consumables-tracker .pct-grid-side.pct-side-pc { background: var(--pct-side-pc); }
+.pf2e-consumables-tracker .pct-grid-side.pct-side-ally { background: var(--pct-side-ally); }
+.pf2e-consumables-tracker .pct-grid-side.pct-side-neutral { background: var(--pct-side-neutral); }
+.pf2e-consumables-tracker .pct-grid-side.pct-side-enemy { background: var(--pct-side-enemy); }
+
+.pf2e-consumables-tracker .pct-grid-indicators {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-inline-size: calc(100% - 4px);
+}
+
+.pf2e-consumables-tracker .pct-grid-indicator {
+  min-inline-size: 18px;
+  min-block-size: 18px;
+  padding: 0 .2rem;
+  color: #fff;
+  background: rgba(0, 0, 0, .72);
+}
+
+.pf2e-consumables-tracker .pct-grid-revealed { color: var(--pct-side-ally, #3c7d3c); }
+.pf2e-consumables-tracker .pct-grid-empty { color: #ffb4ae; }
+
+.pf2e-consumables-tracker .pct-grid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .15rem;
+  min-block-size: 24px;
+}
+
+.pf2e-consumables-tracker .pct-grid-action {
+  inline-size: 24px;
+  min-inline-size: 24px;
+  block-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  line-height: 1;
+}
+
+.pf2e-consumables-tracker .pct-grid-action:disabled { opacity: .5; cursor: not-allowed; }
+.pf2e-consumables-tracker .pct-grid-item.pct-item-empty .pct-grid-img { opacity: .55; }
+
+.pf2e-consumables-tracker .pct-grid-open:focus-visible,
+.pf2e-consumables-tracker .pct-grid-action:focus-visible {
+  outline: 2px solid var(--color-pf-primary, #3b7ddd);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .pf2e-consumables-tracker .pct-grid-action {
+    inline-size: 32px;
+    min-inline-size: 32px;
+    block-size: 32px;
+    min-block-size: 32px;
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Party sheet panel                                                      */
+/* ---------------------------------------------------------------------- */
+
+.pf2e-consumables-tracker.pct-party-consumables {
+  min-inline-size: 0;
+  padding: .5rem;
+  color: var(--color-text-dark-primary, inherit);
+}
+
+.pf2e-consumables-tracker .pct-party-panel {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.pf2e-consumables-tracker .pct-party-topbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: .3rem;
+}
+
+.pf2e-consumables-tracker .pct-party-groups-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: .4rem;
+  align-items: start;
+}
+
+.pf2e-consumables-tracker .pct-party-groups-columns .pct-party-group {
+  min-inline-size: 0;
+  margin-block-end: 0;
+}
+
+.pf2e-consumables-tracker .pct-party-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .3rem;
+  margin-block-end: .3rem;
+}
+
+.pf2e-consumables-tracker .pct-party-field {
+  display: flex;
+  flex-direction: column;
+  gap: .1rem;
+  min-inline-size: 0;
+  font-size: .65rem;
+}
+
+.pf2e-consumables-tracker .pct-party-field span {
+  opacity: .65;
+  text-transform: uppercase;
+  letter-spacing: .02em;
+}
+
+.pf2e-consumables-tracker .pct-party-field select {
+  min-inline-size: 7rem;
+  max-inline-size: 10rem;
+  block-size: 1.6rem;
+}
+
+.pf2e-consumables-tracker .pct-party-search {
+  flex: 1 1 10rem;
+  min-inline-size: 8rem;
+  block-size: 1.6rem;
+}
+
+.pf2e-consumables-tracker .pct-party-sort-dir {
+  inline-size: 1.8rem;
+  block-size: 1.6rem;
+  padding: 0;
+}
+
+.pf2e-consumables-tracker .pct-party-summary {
+  margin-block-end: .35rem;
+  font-size: .7rem;
+  opacity: .65;
+}
+
+.pf2e-consumables-tracker .pct-party-open-tracker {
+  min-block-size: 24px;
+  margin-inline-start: auto;
+  padding: .1rem .5rem;
+  font-size: .75rem;
+}
+
+.pf2e-consumables-tracker .pct-party-group { margin-block-end: .4rem; }
+
+.pf2e-consumables-tracker .pct-party-group-label {
+  margin: 0 0 .25rem;
+  font-size: .8rem;
+  font-weight: 600;
+  opacity: .8;
 }
 
 /* ---------------------------------------------------------------------- */

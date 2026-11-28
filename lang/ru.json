@@ -2,6 +2,9 @@
   "pf2e-consumables-tracker": {
     "AppTitle": "Трекер расходников PF2e / SF2e",
     "SidebarButton": "Расходники",
+    "PartyTab": "Расходники",
+    "PartyEmpty": "Нет доступных расходников отряда.",
+    "OpenFullTracker": "Открыть полный трекер",
     "Refresh": "Обновить",
     "NoTraits": "Без черт",
     "SearchPlaceholder": "Поиск по названию...",
@@ -16,12 +19,33 @@
       "Character": "Персонаж",
       "GroupBy": "Группировка",
       "SortBy": "Сортировка",
-      "Search": "Поиск"
+      "Search": "Поиск",
+      "DisplayMode": "Отображение"
     },
     "ViewMode": {
       "party": "Весь отряд",
       "player": "Конкретный игрок",
       "character": "Конкретный персонаж"
+    },
+    "DisplayMode": {
+      "list": "Список",
+      "compact": "Компактный список",
+      "icons": "Сетка значков"
+    },
+    "Grid": {
+      "Owner": "Владелец: {name}",
+      "Quantity": "Количество: {count}",
+      "Charges": "Заряды: {value}/{max}",
+      "Level": "Уровень: {level}",
+      "Rarity": "Редкость: {rarity}",
+      "Container": "Контейнер: {name}",
+      "Unidentified": "Не опознано",
+      "Empty": "Пусто или заряды исчерпаны",
+      "OpenItem": "Открыть {item}",
+      "UseItem": "Использовать {item}",
+      "RequestItem": "Запросить {item}",
+      "RevealItem": "Показать {item} игрокам",
+      "HideItem": "Скрыть {item} от игроков"
     },
     "GroupBy": {
       "none": "Без группировки",

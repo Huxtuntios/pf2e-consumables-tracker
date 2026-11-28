@@ -1,4 +1,6 @@
-# Current audit — 1.1.7
+# Audit snapshot — 1.1.7
+
+> Historical audit snapshot. Version 1.2.0 changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 - Use flows (tracker and delivery “Use”) post the item card before the system `consume()`, with the card's own consume controls removed. Toolbelt routes keep Toolbelt's card; scroll/wand casts keep the system spell card. World setting `postUseCard`, default on.
 - Enemy (hostile-disposition, non-player-character) actors and unidentified items: while that use runs, every chat message from the same actor or with an origin under that actor is whispered to GMs via `preCreateChatMessage` on the using client. The author still sees their own whisper (Foundry rule). Uses started from character sheets or other modules are not changed.

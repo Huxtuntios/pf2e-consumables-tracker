@@ -1,0 +1,45 @@
+<div class="pct-party-panel {{#if filters.compact}}pct-compact{{/if}}">
+  <div class="pct-party-topbar">
+    <button type="button" class="pct-party-open-tracker" data-action="openTracker">
+      <i class="fa-solid fa-flask-round-potion" aria-hidden="true"></i>
+      {{localize "pf2e-consumables-tracker.OpenFullTracker"}}
+    </button>
+  </div>
+  <div class="pct-party-toolbar">
+    <input class="pct-party-search" type="search" data-party-filter="search" value="{{filters.search}}"
+           placeholder="{{localize 'pf2e-consumables-tracker.SearchPlaceholder'}}" aria-label="{{localize 'pf2e-consumables-tracker.Labels.Search'}}" />
+    <label class="pct-party-field"><span>{{localize "pf2e-consumables-tracker.QuickCategory"}}</span>
+      <select data-party-filter="category"><option value="">{{localize "pf2e-consumables-tracker.All"}}</option>{{#each categoryChoices}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    </label>
+    <label class="pct-party-field"><span>{{localize "pf2e-consumables-tracker.Labels.GroupBy"}}</span>
+      <select data-party-filter="groupBy">{{#each groupByChoices}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    </label>
+    <label class="pct-party-field"><span>{{localize "pf2e-consumables-tracker.Labels.SortBy"}}</span>
+      <select data-party-filter="sortBy">{{#each sortByChoices}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    </label>
+    <button type="button" class="pct-party-sort-dir" data-party-action="toggleSortDir"
+            title="{{#if (pctEq sortDir 'asc')}}{{localize 'pf2e-consumables-tracker.SortDirAsc'}}{{else}}{{localize 'pf2e-consumables-tracker.SortDirDesc'}}{{/if}}">
+      <i class="fa-solid {{#if (pctEq sortDir 'asc')}}fa-arrow-down-short-wide{{else}}fa-arrow-up-wide-short{{/if}}" aria-hidden="true"></i>
+    </button>
+    <label class="pct-party-field"><span>{{localize "pf2e-consumables-tracker.Labels.DisplayMode"}}</span>
+      <select data-party-filter="displayMode">{{#each displayModeChoices}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    </label>
+  </div>
+  <div class="pct-party-summary">{{totalText}}</div>
+  {{#if hasItems}}
+    <div class="pct-party-groups {{#if (pctEq filters.groupBy 'character')}}pct-party-groups-columns{{/if}}">
+    {{#each groups}}
+      <section class="pct-party-group">
+        {{#if ../showGroupHeaders}}<h4 class="pct-party-group-label">{{this.label}}</h4>{{/if}}
+        {{#if (pctEq ../filters.displayMode "icons")}}
+          {{> "modules/pf2e-consumables-tracker/templates/consumables-grid.hbs" items=this.items}}
+        {{else}}
+          {{> "modules/pf2e-consumables-tracker/templates/consumables-list.hbs" items=this.items}}
+        {{/if}}
+      </section>
+    {{/each}}
+    </div>
+  {{else}}
+    <p class="pct-empty-state">{{localize "pf2e-consumables-tracker.PartyEmpty"}}</p>
+  {{/if}}
+</div>
